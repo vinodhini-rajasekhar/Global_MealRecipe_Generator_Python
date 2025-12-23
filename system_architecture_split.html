@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Architecture - Split Views</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            securityLevel: 'loose',
+            flowchart: { curve: 'linear' },
+            classDiagram: { curve: 'linear' }
+        });
+    </script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+        }
+
+        .page {
+            margin-bottom: 50px;
+            page-break-after: always;
+        }
+
+        h1,
+        h2 {
+            color: #333;
+        }
+
+        .diagram-container {
+            border: 1px solid #eee;
+            padding: 20px;
+            background: #fcfcfc;
+        }
+
+        @media print {
+            .page {
+                break-after: page;
+            }
+
+            body {
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- PAGE 1: High Level Overview -->
+    <div class="page">
+        <h1>1. System Overview & Relationships</h1>
+        <p>Comprehensive view of all application components, including Async infrastructure and Data Models.</p>
+        <div class="mermaid">
+            classDiagram
+            direction TB
+
+            %% UI Components
+            class MainWindow
+            class MealPlannerLogic
+            class DishSearchWidget
+            class RandomMealWidget
+            class MealDetailWidget
+            class SettingsDialog
+            class MealSelectionDialog
+
+            %% Backend
+            class DataHandler
+            class APIHandler
+
+            %% Core Data Model
+            class MealPlan
+            class Day
+            class Meal
+            class Units
+
+            %% Async Infrastructure
+            class Worker
+            class WorkerSignals
+
+            %% Relationships
+            MainWindow *-- MealPlannerLogic
+            MainWindow *-- DishSearchWidget
+            MainWindow *-- RandomMealWidget
+
+            MainWindow --> DataHandler : Creates & Passes
+            MealPlannerLogic --> DataHandler
+            DishSearchWidget --> DataHandler
+            RandomMealWidget --> DataHandler
+            SettingsDialog --> DataHandler
+            MealSelectionDialog --> DataHandler
+
+            DishSearchWidget *-- MealDetailWidget
+            RandomMealWidget *-- MealDetailWidget
+            SettingsDialog ..> Worker : Async List Loading
+            MealSelectionDialog ..> Worker : Async List Loading
+            MealDetailWidget ..> Worker : Async Image/Details
+
+            MealPlannerLogic *-- MealPlan : Manages
+            MealPlan *-- Day
+            Day *-- Meal
+            MealDetailWidget ..> Units : Uses
+
+            DataHandler *-- APIHandler : Wraps
+            Worker *-- WorkerSignals : Composes
+
+            %% Styling & Ownership
+            style DataHandler fill:#64B5F6,stroke:#333
+            style APIHandler fill:#FFB74D,stroke:#333
+            style MealPlan fill:#F06292,stroke:#333
+            style Day fill:#F06292,stroke:#333
+            style Meal fill:#F06292,stroke:#333
+            style Units fill:#AED581,stroke:#333
+            style Worker fill:#E1BEE7,stroke:#333
+            style WorkerSignals fill:#E1BEE7,stroke:#333
+
+            %% Contributor Notes (High Level)
+            note for APIHandler "Vino R."
+            note for DataHandler "Ananya S."
+            note for MealPlan "Astha S."
+            note for Units "Tim F."
+            note for Worker "Tim + Gemini"
+            note for MainWindow "Tim + Gemini"
+        </div>
+    </div>
+
+    <!-- PAGE 2: UI Components Detail -->
+    <div class="page">
+        <h1>2. UI Components Detail</h1>
+        <p>Detailed methods and attributes for the main user interface widgets.</p>
+        <div class="mermaid">
+            classDiagram
+            direction TB
+
+            class MainWindow {
+            +init()
+            +load_state()
+            +save_state()
+            -setup_tabs()
+            note "Contributor: Tim + Gemini"
+            }
+
+            class MealPlannerLogic {
+            +init(data_handler)
+            +generate_meal_plan()
+            +regenerate_single_meal()
+            +on_single_meal_generated()
+            +refresh_grid_display()
+            note "Contributor: Tim + Gemini"
+            }
+
+            class DishSearchWidget {
+            +perform_search()
+            +load_image_async()
+            +update_item_icon()
+            note "Contributor: Tim + Gemini"
+            }
+
+            class RandomMealWidget {
+            +fetch_random_meal()
+            +load_random_meal_async()
+            +on_random_meal_loaded()
+            note "Contributor: Tim + Gemini"
+            }
+
+            class MealDetailWidget {
+            +load_meal()
+            +load_meal_async()
+            +populate_data()
+            +load_image_async()
+            +on_image_loaded()
+            note "Contributor: Tim + Gemini"
+            }
+
+            note for MainWindow "Entry Point"
+        </div>
+    </div>
+
+    <!-- PAGE 3: Backend & Data Handling -->
+    <div class="page">
+        <h1>3. Backend & Data Handling</h1>
+        <p>API abstraction layer and data transformation logic.</p>
+        <div class="mermaid">
+            classDiagram
+            direction TB
+
+            class DataHandler {
+            -api: APIHandler
+            +search_by_food_name()
+            +search_by_first_letter()
+            +display_by_id()
+            +single_random_meal()
+            +initial_gui_population_*()
+            note "Contributor: Ananya S."
+            }
+
+            class APIHandler {
+            +BASE_URL: str
+            +session: Session
+            -_cache: TTLCache
+            +get_data_from_api_call()
+            +lookup_meal_by_id_api()
+            +get_random_meal_api()
+            +search_meal_by_name_api()
+            +filter_by_*_api()
+            note "Contributor: Vino R."
+            }
+
+            DataHandler *-- APIHandler : Wraps
+            style DataHandler fill:#64B5F6
+            style APIHandler fill:#FFB74D
+        </div>
+    </div>
+
+    <!-- PAGE 4: Core Data Model -->
+    <div class="page">
+        <h1>4. Core Data Model</h1>
+        <p>Business objects representing the meal plan structure.</p>
+        <div class="mermaid">
+            classDiagram
+            direction TB
+
+            class MealPlan {
+            +days: List~Day~
+            +num_days: int
+            +create_days()
+            +add_meal_to_day()
+            note "Contributor: Astha S."
+            }
+
+            class Day {
+            +meals_list: List~Meal~
+            +date: date
+            +add_meal()
+            +get_list()
+            note "Contributor: Astha S."
+            }
+
+            class Meal {
+            +ID: str
+            +title: str
+            +instructions: str
+            +thumb_url: str
+            +get_ingredients()
+            note "Contributor: Astha S."
+            }
+
+            class Units {
+            +get_quantity()
+            +change_to_bigger()
+            note "Contributor: Tim F."
+            }
+
+            MealPlan *-- Day
+            Day *-- Meal
+
+            style MealPlan fill:#F06292
+            style Day fill:#F06292
+            style Meal fill:#F06292
+            style Units fill:#AED581
+        </div>
+    </div>
+
+    <!-- PAGE 5: Async Infrastructure -->
+    <div class="page">
+        <h1>5. Async Infrastructure</h1>
+        <p>Generic worker pattern for offloading tasks to background threads.</p>
+        <div class="mermaid">
+            classDiagram
+            direction LR
+
+            class Worker {
+            +fn: function
+            +run()
+            +signals: WorkerSignals
+            note "Contributor: Tim + Gemini"
+            }
+
+            class WorkerSignals {
+            +finished: Signal
+            +error: Signal
+            +result: Signal
+            +progress: Signal
+            note "Contributor: Tim + Gemini"
+            }
+
+            class QThreadPool {
+            +start(worker)
+            }
+
+            Worker *-- WorkerSignals : Composes
+            QThreadPool ..> Worker : Executes
+
+            style Worker fill:#E1BEE7
+            style WorkerSignals fill:#E1BEE7
+        </div>
+    </div>
+
+</body>
+
+</html>

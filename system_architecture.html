@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Architecture Diagram (UML)</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            securityLevel: 'loose',
+            flowchart: { curve: 'linear' },
+            classDiagram: { curve: 'linear' }
+        });
+    </script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+        }
+
+        .mermaid {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>System Architecture - UML Class Diagram</h1>
+
+    <div
+        style="width: 80%; border: 1px solid #ccc; padding: 20px; margin-bottom: 20px; background-color: #f9f9f9; border-radius: 5px; font-size: 18px;">
+        <h3 style="font-size: 24px;">System Overview</h3>
+        <p>
+            The application follows a modular architecture separating <strong>UI Components</strong> (Widgets),
+            <strong>Data Handling</strong> (DataHandler/APIHandler), and the <strong>Core Data Model</strong>
+            (MealPlan/Day/Meal). The async infrastructure and UI components were developed collaboratively by Tim +
+            Gemini.
+        </p>
+        <p><strong>Concurrency Model:</strong></p>
+        <ul>
+            <li><strong>Main Thread (UI):</strong> Handles all user interactions and lightweight logic.</li>
+            <li><strong>Worker (QThreadPool):</strong> Generic background thread pattern for asynchronous operations
+                including data fetching, image loading, and list population across multiple widgets.</li>
+            <li><strong>WorkerSignals:</strong> Signal-based communication between background threads and the main UI
+                thread using PyQt signals (result, finished, error, progress).</li>
+        </ul>
+        <p><strong>Key Relationships:</strong></p>
+        <ul>
+            <li><code>MainWindow</code> initializes the application and injects <code>DataHandler</code> dependency.
+            </li>
+            <li><code>MealPlannerLogic</code> manages the state of the <code>MealPlan</code>.</li>
+            <li><code>DataHandler</code> acts as a facade for the <code>APIHandler</code>, transforming raw API data
+                into usable dictionaries.</li>
+            <li><code>Worker</code> and <code>WorkerSignals</code> provide standardized async execution pattern across
+                all UI components.</li>
+        </ul>
+    </div>
+
+    <div class="mermaid">
+        classDiagram
+        direction TB
+
+        %% --- UI Components ---
+        class MainWindow {
+        -data_handler: DataHandler
+        -settings: dict
+        +init()
+        +load_state()
+        +save_state()
+        +get_settings()
+        +apply_settings()
+        -setup_tabs()
+        }
+
+        class MealPlannerLogic {
+        -data_handler: DataHandler
+        -meal_plan: MealPlan
+        -threadpool: QThreadPool
+        +init(data_handler, settings_callback)
+        +setup_ui()
+        +generate_meal_plan()
+        +regenerate_single_meal(day_idx, meal_idx)
+        +on_single_meal_generated(result)
+        +shutdown()
+        +refresh_grid_display()
+        +clear_all_meals()
+        +on_generation_finished()
+        +update_status(msg)
+        +regenerate_structure()
+        -initialize_data_model()
+        -get_common_filters(meals)
+        -batch_apply_filters(meals, areas, cats, ings)
+        }
+
+        class DishSearchWidget {
+        -data_handler: DataHandler
+        -threadpool: QThreadPool
+        -selection_mode: bool
+        +init(data_handler, settings_callback, selection_mode)
+        +setup_ui()
+        +perform_search()
+        +load_image_async(url)
+        +update_item_icon(data)
+        +on_item_clicked(item)
+        +get_selected_meal_id()
+        +populate_lists()
+        +clear_selection()
+        +apply_settings()
+        }
+
+        class RandomMealWidget {
+        -data_handler: DataHandler
+        -threadpool: QThreadPool
+        +detail_widget: MealDetailWidget
+        +init(data_handler, settings_callback)
+        +fetch_random_meal()
+        +load_random_meal_async()
+        +on_random_meal_loaded(data)
+        +on_fetch_finished()
+        +apply_settings()
+        }
+
+        class MealDetailWidget {
+        -data_handler: DataHandler
+        -threadpool: QThreadPool
+        -current_meal_data: dict
+        -current_video_url: str
+        -current_image_data: str
+        +init(data_handler, settings_callback)
+        +load_meal(id)
+        +load_meal_async(id)
+        +populate_data(data)
+        +load_image_async(url)
+        +on_image_loaded(content)
+        +refresh_ingredients()
+        +save_as_pdf()
+        +save_as_image()
+        +print_meal()
+        +apply_settings()
+        +parse_measure(measure_str)
+        }
+
+        class SettingsDialog {
+        -api: APIHandler
+        -data_handler: DataHandler
+        -threadpool: QThreadPool
+        -settings: dict
+        +init(api_handler, parent, current_settings)
+        +start_async_population()
+        +fetch_lists_async()
+        +on_lists_loaded(data)
+        +load_current_settings()
+        +get_settings()
+        -set_combo_checked(combo, items)
+        }
+
+        class MealSelectionDialog {
+        -data_handler: DataHandler
+        -threadpool: QThreadPool
+        -current_meal_data: Meal
+        +init(data_handler, parent, current_meal)
+        +start_async_population()
+        +fetch_lists_async()
+        +on_lists_loaded(data)
+        +get_selection()
+        -preselect_items(combo, items)
+        }
+
+        %% --- Backend / Logic ---
+        class DataHandler {
+        -api: APIHandler
+        +init(api_handler)
+        +api: APIHandler
+        +handler_search_by_food_name(name)
+        +handler_search_by_first_letter(letter)
+        +handler_display_by_id(id)
+        +single_random_meal()
+        +initial_gui_population_area()
+        +initial_gui_population_category()
+        +initial_gui_population_ingredient()
+        +clean_dish_helper(input)
+        +helper_dic_to_list_of_dic_converter(attr, initial_dic)
+        }
+
+        class APIHandler {
+        +BASE_URL: str
+        +session: Session
+        -_cache: TTLCache
+        +init(cache_ttl, max_cache_size)
+        -_get_cache_key(endpoint, params)
+        -_get_from_cache(key)
+        -_save_to_cache(key, data)
+        +get_data_from_api_call(endpoint, params, use_cache)
+        +lookup_meal_by_id_api(id)
+        +get_random_meal_api()
+        +search_meal_by_name_api(name)
+        +filter_by_ingredient_api(ingredient)
+        +filter_by_category_api(category)
+        +filter_by_area_api(area)
+        +list_all_areas_api()
+        +list_all_ingredients_api()
+        +list_all_categories_api()
+        +close()
+        }
+
+        %% --- Core Data Model (Highlighted) ---
+        class MealPlan {
+        +num_days: int
+        +num_meals_per_day: int
+        +start_date: date
+        +days: List~Day~
+        +init(num_days, num_meals_per_day, start_date)
+        +create_days()
+        +get_list()
+        +add_meal_to_day(day_index, meal)
+        +total_meals()
+        }
+
+        class Day {
+        +area: List~str~
+        +category: List~str~
+        +ingredient_list: List~str~
+        +num_meals: int
+        +meal_names: List~str~
+        +date: date
+        +meals_list: List~Meal~
+        +init(area, category, ingredient, num, names, date)
+        +get_num_meals()
+        +add_meal(name)
+        +get_list()
+        }
+
+        class Meal {
+        +ID: str
+        +area: List~str~
+        +category: List~str~
+        +ingredient_list: List~str~
+        -locked: bool
+        +title: str
+        +instructions: str
+        +thumb_url: str
+        +generated: bool
+        +multiplier: float
+        +init(ID, area, category, ingredient_list)
+        +get_id()
+        +get_area()
+        +get_category()
+        +get_ingredients()
+        +add_ingredient(ingredient)
+        +get_list()
+        }
+
+        class Units {
+        -quantity: float
+        -unit: str
+        +init(quantity, unit)
+        +get_quantity(format, multiplier)
+        +change_to_bigger(quantity, unit)
+        }
+
+        %% --- Concurrency ---
+        class Worker {
+        +fn: function
+        +args: tuple
+        +kwargs: dict
+        +signals: WorkerSignals
+        +init(fn, args, kwargs)
+        +run()
+        }
+
+        class WorkerSignals {
+        +finished: Signal
+        +error: Signal
+        +result: Signal
+        +progress: Signal
+        }
+
+        %% --- Relationships ---
+        %% Composition / Aggregation
+        MainWindow *-- MealPlannerLogic
+        MainWindow *-- DishSearchWidget
+        MainWindow *-- RandomMealWidget
+
+        %% Dependency Injection
+        MainWindow --> DataHandler : Creates & Passes
+        MealPlannerLogic --> DataHandler
+        DishSearchWidget --> DataHandler
+        RandomMealWidget --> DataHandler
+
+        %% Widget Embedding
+        DishSearchWidget *-- MealDetailWidget
+        RandomMealWidget *-- MealDetailWidget
+
+        %% Logic Dependencies
+        MealDetailWidget --> DataHandler : Fetches Data
+        MealDetailWidget ..> Units : Uses
+
+        DataHandler *-- APIHandler : Wraps
+
+        %% Threading (Async Pattern)
+        Worker *-- WorkerSignals : Composes
+
+        MealPlannerLogic ..> Worker : Uses (via QThreadPool)
+        MealDetailWidget ..> Worker : Uses (via QThreadPool)
+        DishSearchWidget ..> Worker : Uses (via QThreadPool)
+        RandomMealWidget ..> Worker : Uses (via QThreadPool)
+        SettingsDialog ..> Worker : Uses (via QThreadPool)
+        MealSelectionDialog ..> Worker : Uses (via QThreadPool)
+
+        %% Data Model Hierarchy
+        MealPlannerLogic *-- MealPlan : Manages
+        MealPlan *-- Day : Contains
+        Day *-- Meal : Contains
+
+        %% Styling
+        %% Highlight Data Model Classes (The "4 Classes") - Darker Pink
+        style MealPlan fill:#F06292,stroke:#333,stroke-width:2px,color:black
+        style Day fill:#F06292,stroke:#333,stroke-width:2px,color:black
+        style Meal fill:#F06292,stroke:#333,stroke-width:2px,color:black
+
+        %% Utility - Darker Green
+        style Units fill:#AED581,stroke:#333,stroke-width:2px,color:black
+
+        %% Highlight Handlers
+        %% DataHandler - Darker Blue
+        style DataHandler fill:#64B5F6,stroke:#333,stroke-width:2px,color:black
+
+        %% APIHandler - Distinct Orange
+        style APIHandler fill:#FFB74D,stroke:#333,stroke-width:2px,color:black
+
+        %% Threads - Light Purple
+        style Worker fill:#E1BEE7,stroke:#333,stroke-width:2px,color:black
+        style WorkerSignals fill:#E1BEE7,stroke:#333,stroke-width:2px,color:black
+
+        %% Ownership Annotations (Notes)
+        note for APIHandler "Contributor: Vino R."
+        note for DataHandler "Contributor: Ananya S."
+        note for MealPlan "Contributor: Astha S."
+        note for Day "Contributor: Astha S."
+        note for Meal "Contributor: Astha S."
+        note for Units "Contributor: Tim F."
+        note for MainWindow "Contributor: Tim + Gemini"
+        note for MealPlannerLogic "Contributor: Tim + Gemini"
+        note for DishSearchWidget "Contributor: Tim + Gemini"
+        note for RandomMealWidget "Contributor: Tim + Gemini"
+        note for MealDetailWidget "Contributor: Tim + Gemini"
+        note for Worker "Contributor: Tim + Gemini"
+        note for WorkerSignals "Contributor: Tim + Gemini"
+        note for SettingsDialog "Contributor: Tim + Gemini"
+        note for MealSelectionDialog "Contributor: Tim + Gemini"
+    </div>
+</body>
+
+</html>
